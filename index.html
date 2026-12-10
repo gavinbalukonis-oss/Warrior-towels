@@ -1,145 +1,50 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Warrior Towels | Made by Wayland students</title>
-<meta name="description" content="Microfiber sport towels with a clip ring, in Warrior orange, black and white. $10 each, pay at pickup.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@700&family=Karla:wght@400;700&display=swap" rel="stylesheet">
-<style>
-  :root{--paper:#F4EFE6;--ink:#221C17;--orange:#E2621B;--muted:#6E645A;--rule:#DDD4C6;--orange-text:#B44A0F}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--paper);color:var(--ink);font-family:Karla,Arial,sans-serif;font-size:18px;line-height:1.6}
-  img{max-width:100%;display:block}
-  a{color:var(--ink);text-underline-offset:3px}
-  a:hover{color:var(--orange)}
-  :focus-visible{outline:3px solid var(--orange);outline-offset:3px}
-  h1,h2{font-family:'Zilla Slab',Georgia,serif;font-weight:700;line-height:1.05}
-  h2{font-size:clamp(30px,4vw,42px);margin-bottom:18px}
-  h2::after{content:"";display:block;width:56px;height:4px;background:var(--orange);margin-top:12px}
-  .wrap{max-width:960px;margin:0 auto;padding:0 24px}
-  section{padding:72px 0;border-top:1px solid var(--rule)}
+// Warrior Towels order receiver
+// Paste this into Extensions > Apps Script in your Google Sheet.
 
-  header{display:flex;justify-content:space-between;align-items:baseline;padding:24px 0}
-  .logo{font-family:'Zilla Slab',Georgia,serif;font-weight:700;font-size:24px;text-decoration:none}
+const SHEET_NAME = "Orders";
+const NOTIFY_EMAIL = "gavinbalukonis@student.waylandps.org"; // gets an email for every order. Set to "" to turn off.
+const PRICE = 10;
 
-  .btn{display:inline-block;background:var(--orange);color:var(--ink);font-weight:700;text-decoration:none;padding:14px 26px;border-radius:4px}
-  .btn:hover{background:var(--ink);color:var(--paper)}
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const p = e.parameter;
 
-  .hero{display:grid;grid-template-columns:3fr 2fr;gap:40px;align-items:center;padding:40px 0 80px;border:0}
-  .hero h1{font-size:clamp(42px,6vw,72px)}
-  .hero p{font-size:20px;margin:22px 0 28px;max-width:32ch}
-  .hero img{transform:rotate(-4deg)}
-  .price{margin-top:16px;color:var(--muted);font-size:16px}
-  .price b{color:var(--orange-text);font-size:22px}
+    // Spam bots fill in the hidden "Website" box. Real people never see it.
+    if (p.Website) return reply({ result: "success" });
 
-  ul.facts{list-style:none}
-  ul.facts li{padding:12px 0;border-bottom:1px solid var(--rule)}
-  ul.facts b{display:inline-block;width:110px;color:var(--orange-text)}
+    const black = toNum(p.Black), orange = toNum(p.Orange), white = toNum(p.White);
+    const total = black + orange + white;
+    if (!p.Name || !p.Email || total < 1) return reply({ result: "error", error: "Missing name, email or towels" });
 
-  ol{padding-left:24px}
-  ol li{margin-bottom:10px}
-  ol li::marker{color:var(--orange-text);font-weight:700}
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+    sheet.appendRow([
+      new Date(), p.Name, p.Email, p.Phone || "", p.Who || "",
+      black, orange, white, total, total * PRICE,
+      p.Pickup || "", p.Payment || "", p.Team || "", p.Heard || "", "No"
+    ]);
 
-  .order{background:#EDE5D8}
-  .order p{margin-bottom:12px;max-width:60ch}
-  .order iframe{width:100%;height:1250px;border:0;background:#fff;margin-top:20px;border-radius:4px}
-  .soon{margin-top:20px;padding:28px;background:var(--paper);border-left:5px solid var(--orange);border-radius:4px}
-
-  dl dt{font-weight:700;margin-top:20px}
-  dl dd{color:var(--muted)}
-
-  footer{padding:32px 0 44px;color:var(--muted);font-size:15px;border-top:1px solid var(--rule)}
-
-  @media (max-width:760px){
-    .hero{grid-template-columns:1fr;padding-top:16px}
-    .hero img{max-width:340px}
+    if (NOTIFY_EMAIL) {
+      MailApp.sendEmail(NOTIFY_EMAIL, "New Warrior Towels order: " + p.Name + " (" + total + ")",
+        p.Name + " ordered " + total + " towels ($" + (total * PRICE) + ")\n" +
+        "Black " + black + ", Orange " + orange + ", White " + white + "\n" +
+        "Email: " + p.Email + "\nPhone: " + (p.Phone || "-") + "\n" +
+        "Pickup: " + p.Pickup + "\nPayment: " + p.Payment + "\nTeam: " + (p.Team || "-"));
+    }
+    return reply({ result: "success" });
+  } catch (err) {
+    return reply({ result: "error", error: String(err) });
+  } finally {
+    lock.releaseLock();
   }
-</style>
-</head>
-<body>
+}
 
-<div class="wrap">
-  <header>
-    <a href="#" class="logo">Warrior Towels</a>
-    <a href="#order">Order</a>
-  </header>
+function toNum(v) {
+  const n = parseInt(v, 10);
+  return isNaN(n) || n < 0 ? 0 : n;
+}
 
-  <div class="hero">
-    <div>
-      <h1>A towel for every Warrior bag.</h1>
-      <p>Microfiber, clips right on, and it has the W. Made by five Wayland students.</p>
-      <a href="#order" class="btn">Reserve yours</a>
-      <p class="price"><b>$10</b> each. You pay when you pick it up.</p>
-    </div>
-    <img src="towel-black.png" width="317" height="219" alt="Black Warrior Towel with an orange W and a clip ring">
-  </div>
-</div>
-
-<section>
-  <div class="wrap">
-    <h2>The towel</h2>
-    <ul class="facts">
-      <li><b>Material</b>Microfiber. Soaks up sweat and rain fast and dries quickly.</li>
-      <li><b>Clip</b>Metal ring for your bag, belt, cart or bench.</li>
-      <li><b>Colors</b>Black, orange or white, all with the W.</li>
-      <li><b>Price</b>$10, paid at pickup.</li>
-    </ul>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <h2>How ordering works</h2>
-    <ol>
-      <li>Fill out the form below. No payment online.</li>
-      <li>When orders close, we place one order with our supplier.</li>
-      <li>We email you when your towels arrive (and text you if you leave your number).</li>
-      <li>Pick up and pay, cash or Venmo, at school or at our table by the concession stand at home games.</li>
-    </ol>
-  </div>
-</section>
-
-<section class="order" id="order">
-  <div class="wrap">
-    <h2>Reserve your towel</h2>
-    <p>Ordering for a team? Put the team name and total in the last question and we'll handle it as one order.</p>
-    <p>Questions? Email <a href="mailto:gavinbalukonis@student.waylandps.org">gavinbalukonis@student.waylandps.org</a> or message <a href="https://instagram.com/warriortowels">@warriortowels</a> on Instagram.</p>
-    <div id="form-slot"></div>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <h2>Questions</h2>
-    <dl>
-      <dt>Do I pay when I order?</dt>
-      <dd>No. You pay $10 per towel when you pick it up.</dd>
-      <dt>Can I cancel?</dt>
-      <dd>Yes. Email us before orders close.</dd>
-      <dt>Who runs this?</dt>
-      <dd>Marcus, Kiyoshi, Cyriaque, Hayden and Gavin, students at Wayland High, running Warrior Towels for our class.</dd>
-    </dl>
-  </div>
-</section>
-
-<footer>
-  <div class="wrap">Warrior Towels, Wayland, MA. Follow <a href="https://instagram.com/warriortowels">@warriortowels</a> on Instagram or email <a href="mailto:gavinbalukonis@student.waylandps.org">gavinbalukonis@student.waylandps.org</a>.</div>
-</footer>
-
-<script>
-  // Paste your Google Form embed link between the quotes.
-  // Google Forms > Send > < > tab > copy only the link inside src="..."
-  const FORM_URL = "";
-
-  const slot = document.getElementById("form-slot");
-  if (FORM_URL) {
-    slot.innerHTML = '<iframe src="' + FORM_URL + '" title="Warrior Towels order form"></iframe>';
-  } else {
-    slot.innerHTML = '<div class="soon"><b>Orders open soon.</b> Email <a href="mailto:gavinbalukonis@student.waylandps.org">gavinbalukonis@student.waylandps.org</a> to reserve one now.</div>';
-  }
-</script>
-</body>
-</html>
+function reply(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
